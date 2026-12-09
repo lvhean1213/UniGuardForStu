@@ -1,0 +1,27 @@
+schema_version: 1
+pack_id: campus-reimbursement-template
+name: 高校科研差旅报销规则模板（需按本校制度修改）
+institution: 请填写学校及学院名称
+policy_source: 请填写财务制度文件名称及版本
+effective_from: ""
+confirmed: false
+
+# 以下仅为结构示例，不代表任何学校的真实报销规定。
+# 请逐条对照本校当前有效制度修改；核验后才可将 confirmed 改为 true。
+rules:
+  - id: CAMPUS-REIMB-001
+    type: required_document
+    document_type: invoice
+    title: 按本校制度确认是否需要提供发票
+    severity: FAIL
+
+  - id: CAMPUS-REIMB-002
+    type: required_document
+    document_type: payment_proof
+    title: 按本校制度确认是否需要提供付款凭证
+    severity: FAIL
+
+review_notes:
+  - 本模板不代表任何高校财务政策。
+  - 请核对适用人员、费用类别、金额标准、例外条款和生效日期。
+  - 系统只执行 confirmed: true 的规则包。
