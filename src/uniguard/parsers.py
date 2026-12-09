@@ -20,7 +20,7 @@ def _ev(name: str, locator: str, text: str) -> Evidence:
 
 def _prepare_ocr_image(image: object):
     """Apply lightweight, deterministic preprocessing before Tesseract OCR."""
-    from PIL import ImageOps
+    from PIL import Image, ImageOps
 
     prepared = ImageOps.grayscale(image)
     prepared = ImageOps.autocontrast(prepared)
@@ -29,7 +29,8 @@ def _prepare_ocr_image(image: object):
     if longest and longest < 1600:
         scale = min(4.0, 1600 / longest)
         prepared = prepared.resize(
-            (max(1, round(width * scale)), max(1, round(height * scale)))
+            (max(1, round(width * scale)), max(1, round(height * scale))),
+            resample=Image.Resampling.LANCZOS,
         )
     return prepared
 
