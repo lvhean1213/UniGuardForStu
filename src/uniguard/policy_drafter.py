@@ -55,7 +55,7 @@ def draft_rule_pack_yaml(candidates: list[dict[str, Any]], *, institution: str, 
         "policy_source": source_file,
         "confirmed": False,
         "rules": [
-            {key: value for key, value in item.items() if key not in {"source_file", "source_excerpt", "needs_human_confirmation"}}
+            {key: value for key, value in item.items() if key not in {"source_file", "needs_human_confirmation"}}
             for item in candidates
         ],
         "review_notes": [
