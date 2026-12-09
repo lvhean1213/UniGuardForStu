@@ -139,8 +139,8 @@ def audit_submission(
     )
 
 def parse_money(value: str | int | float | Decimal) -> Decimal:
-    cleaned = re.sub(r"[¥￥元人民币\\s,，]", "", str(value))
-    match = re.search(r"-?\\d+(?:\\.\\d{1,2})?", cleaned)
+    cleaned = re.sub(r"[¥￥元人民币\s,，]", "", str(value))
+    match = re.search(r"-?\d+(?:\.\d{1,2})?", cleaned)
     if not match:
         raise ValueError(f"无法识别金额：{value}")
     try:
