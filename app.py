@@ -3,6 +3,7 @@ import os
 import streamlit as st
 
 from uniguard.engine import audit_reimbursement, audit_submission
+from uniguard.evidence_viewer import render_evidence_image
 from uniguard.models import AuditStatus
 from uniguard.parsers import DocumentParseError, parse_document, parse_many
 from uniguard.policy_drafter import draft_rule_candidates, draft_rule_pack_yaml
@@ -11,7 +12,7 @@ from uniguard.rules import RulePackError, load_rule_pack
 
 st.set_page_config(page_title="UniGuard | Campus Preflight", page_icon="🛡️", layout="wide")
 st.title("🛡️ UniGuard")
-st.caption("面向大学生与研究生的材料提交、科研报账预审助手 · MVP 0.2")
+st.caption("面向大学生与研究生的材料提交、科研报账预审助手 · MVP 0.3")
 st.info(
     "当前版本支持材料清单、字段一致性、启发式材料分类、可配置规则包、金额与日期检查。"
     "规则包必须经人工对照学校现行制度确认；系统不验证公章真伪，也不替代学校财务审核。"
@@ -109,6 +110,7 @@ if mode == "研究生报账预审":
             if item.strip()
         ],
         "invoice_payment_pairs": [(invoice, payment)] if invoice and payment else [],
+        "auto_reconcile": True,
         "conference_start": conference_start or None,
         "conference_end": conference_end or None,
         "stay_start": stay_start or None,
@@ -135,6 +137,9 @@ if st.button("开始预审", type="primary", disabled=not files, use_container_w
             documents, required_documents=required, rule_pack=rule_pack, **args
         )
     st.session_state["report"] = report
+    # Raw bytes are held only in this local Streamlit session to support evidence preview.
+    st.session_state["preview_sources"] = {name: data for name, data in payload}
+    st.session_state["duplicate_source_names"] = {name for name, _ in payload if sum(1 for other, _ in payload if other == name) > 1}
 
 report = st.session_state.get("report")
 if report:
@@ -173,3 +178,42 @@ if report:
         "下载 Markdown", report_as_markdown(report), "uniguard_report.md",
         "text/markdown", use_container_width=True,
     )
+
+    st.subheader("证据定位与文件预览")
+    candidates = [(index, finding) for index, finding in enumerate(report.findings) if finding.evidence]
+    if not candidates:
+        st.caption("当前检查项没有可定位的文件证据。")
+    else:
+        choice = st.selectbox(
+            "选择包含证据的检查项",
+            options=list(range(len(candidates))),
+            format_func=lambda index: f"{candidates[index][1].code} · {candidates[index][1].title}",
+            key="evidence_finding_choice",
+        )
+        selected = candidates[choice][1]
+        ev_index = st.selectbox(
+            "选择证据来源",
+            options=list(range(len(selected.evidence))),
+            format_func=lambda index: (
+                f"{selected.evidence[index].file_name} / {selected.evidence[index].locator}"
+            ),
+            key="evidence_source_choice",
+        )
+        evidence = selected.evidence[ev_index]
+        st.code(f"{evidence.file_name} / {evidence.locator}\n{evidence.excerpt}")
+        if evidence.file_name in st.session_state.get("duplicate_source_names", set()):
+            st.warning("检测到重复文件名，无法唯一定位预览，请先为文件使用不同名称。")
+        else:
+            contents = st.session_state.get("preview_sources", {}).get(evidence.file_name)
+            if contents:
+                try:
+                    image = render_evidence_image(evidence, contents)
+                except (ValueError, RuntimeError, OSError) as exc:
+                    st.warning(f"无法渲染该证据页面：{exc}")
+                else:
+                    if image:
+                        st.image(image, caption=f"{evidence.file_name} · {evidence.locator}", use_container_width=True)
+                    else:
+                        st.caption("当前格式或定位信息不支持可视化预览；已显示提取到的文本证据。")
+            else:
+                st.caption("当前会话中未找到原始文件，无法生成可视化预览。")
