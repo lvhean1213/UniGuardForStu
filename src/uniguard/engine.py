@@ -160,6 +160,7 @@ def audit_reimbursement(
     stay_start: str | date | None = None,
     stay_end: str | date | None = None,
     rule_pack: dict | None = None,
+    auto_reconcile: bool = False,
 ) -> AuditReport:
     base = audit_submission(documents, required_documents, rule_pack)
     findings = list(base.findings)
@@ -232,6 +233,10 @@ def audit_reimbursement(
             "RG-DATE-003", AuditStatus.NEEDS_HUMAN_REVIEW,
             "日期格式无法识别", str(exc),
         ))
+
+    if auto_reconcile:
+        from .reconciliation import reconcile_reimbursement
+        findings.extend(reconcile_reimbursement(documents))
 
     return AuditReport(
         "reimbursement", aggregate_status(findings), findings,
