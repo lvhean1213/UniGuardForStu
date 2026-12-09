@@ -87,7 +87,7 @@ def _first(doc: ParsedDocument, labels: tuple[str, ...], kind: str) -> LocatedVa
                     except ValueError:
                         continue
             elif kind == "text":
-                match = re.match(r"([^|，,；;：:\\n]{2,64})", remaining.strip())
+                match = re.match(r"([^|，,；;：:\n]{2,64})", remaining.strip())
                 if match:
                     return LocatedValue(match.group(1).strip(), evidence)
             elif kind == "person":
