@@ -19,6 +19,6 @@ ocr = ["pytesseract>=0.3.13"]
 where = ["src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = [".", "src"]
 testpaths = ["tests"]
 addopts = "-q"
