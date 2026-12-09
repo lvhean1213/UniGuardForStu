@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+- Added explicitly labeled Chinese invoice number, issue date, buyer, seller, order ID and amount extraction.
+- Added conservative candidate grouping of multiple invoices and payments sharing the same explicit order number.
+- Detects duplicate invoice numbers or payment transaction IDs and blocks automatic summation for such groups.
+- Reports unlinked documents and missing amounts instead of guessing transaction relationships.
+- Prevents automatic claim-total comparison when duplicate invoice numbers are present.
+- Added a local Streamlit extracted-fields view and a fully synthetic, reproducible finding-type benchmark.
+- Findings are review aids, not official invoice or reimbursement verification.
+
 ## 0.3.0
 - Added conservative extraction of labeled names, amounts and dates from invoice, payment, reimbursement and conference files.
 - Added candidate invoice/payment reconciliation with original evidence locations; ambiguous links and differences require human review.
