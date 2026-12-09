@@ -1,0 +1,349 @@
+{
+  "description": "Synthetic, narrowly scoped fixture cases for finding-type classification. Not a real-world dataset.",
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "one_invoice_two_payments",
+      "documents": [
+        {
+          "name": "发票A.txt",
+          "lines": [
+            "发票金额：1000.00",
+            "订单编号：ORD-A"
+          ]
+        },
+        {
+          "name": "付款凭证1.txt",
+          "lines": [
+            "支付金额：400.00",
+            "订单编号：ORD-A"
+          ]
+        },
+        {
+          "name": "付款凭证2.txt",
+          "lines": [
+            "支付金额：600.00",
+            "订单编号：ORD-A"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "RG-LINK-ORDER-MATCH"
+      ]
+    },
+    {
+      "id": "two_invoices_one_payment",
+      "documents": [
+        {
+          "name": "发票A.txt",
+          "lines": [
+            "发票金额：300",
+            "订单编号：ORD-B"
+          ]
+        },
+        {
+          "name": "发票B.txt",
+          "lines": [
+            "发票金额：700",
+            "订单编号：ORD-B"
+          ]
+        },
+        {
+          "name": "付款凭证.txt",
+          "lines": [
+            "支付金额：1000",
+            "订单编号：ORD-B"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "RG-LINK-ORDER-MATCH"
+      ]
+    },
+    {
+      "id": "multi_mismatched_total",
+      "documents": [
+        {
+          "name": "发票A.txt",
+          "lines": [
+            "发票金额：300",
+            "订单编号：ORD-C"
+          ]
+        },
+        {
+          "name": "发票B.txt",
+          "lines": [
+            "发票金额：700",
+            "订单编号：ORD-C"
+          ]
+        },
+        {
+          "name": "付款凭证.txt",
+          "lines": [
+            "支付金额：900",
+            "订单编号：ORD-C"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "RG-LINK-ORDER-DIFF"
+      ]
+    },
+    {
+      "id": "orders_do_not_match",
+      "documents": [
+        {
+          "name": "发票A.txt",
+          "lines": [
+            "发票金额：300",
+            "订单编号：ORD-D"
+          ]
+        },
+        {
+          "name": "发票B.txt",
+          "lines": [
+            "发票金额：700",
+            "订单编号：ORD-E"
+          ]
+        },
+        {
+          "name": "付款凭证1.txt",
+          "lines": [
+            "支付金额：300",
+            "订单编号：OTHER-1"
+          ]
+        },
+        {
+          "name": "付款凭证2.txt",
+          "lines": [
+            "支付金额：700",
+            "订单编号：OTHER-2"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "RG-LINK-UNMATCHED"
+      ]
+    },
+    {
+      "id": "single_pair_kept_legacy",
+      "documents": [
+        {
+          "name": "发票.txt",
+          "lines": [
+            "发票金额：800",
+            "订单编号：ORD-F"
+          ]
+        },
+        {
+          "name": "付款凭证.txt",
+          "lines": [
+            "支付金额：800",
+            "订单编号：ORD-F"
+          ]
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "id": "duplicate_invoice_number",
+      "documents": [
+        {
+          "name": "发票A.txt",
+          "lines": [
+            "发票金额：200",
+            "发票号码：123456789012",
+            "订单编号：ORD-G"
+          ]
+        },
+        {
+          "name": "发票B.txt",
+          "lines": [
+            "发票金额：200",
+            "发票号码：123456789012",
+            "订单编号：ORD-G"
+          ]
+        },
+        {
+          "name": "付款凭证.txt",
+          "lines": [
+            "支付金额：200",
+            "订单编号：ORD-G"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "RG-LINK-DUPLICATE-INVOICE",
+        "RG-LINK-ORDER-DUPLICATE"
+      ]
+    },
+    {
+      "id": "duplicate_payment_reference",
+      "documents": [
+        {
+          "name": "发票A.txt",
+          "lines": [
+            "发票金额：500",
+            "订单编号：ORD-H"
+          ]
+        },
+        {
+          "name": "付款凭证1.txt",
+          "lines": [
+            "支付金额：250",
+            "交易流水号：TX-123",
+            "订单编号：ORD-H"
+          ]
+        },
+        {
+          "name": "付款凭证2.txt",
+          "lines": [
+            "支付金额：250",
+            "交易流水号：TX-123",
+            "订单编号：ORD-H"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "RG-LINK-DUPLICATE-PAYMENT",
+        "RG-LINK-ORDER-DUPLICATE"
+      ]
+    },
+    {
+      "id": "no_amount_on_invoice",
+      "documents": [
+        {
+          "name": "发票A.txt",
+          "lines": [
+            "发票号码：456789012345",
+            "订单编号：ORD-I"
+          ]
+        },
+        {
+          "name": "发票B.txt",
+          "lines": [
+            "发票金额：300",
+            "订单编号：ORD-I"
+          ]
+        },
+        {
+          "name": "付款凭证.txt",
+          "lines": [
+            "支付金额：300",
+            "订单编号：ORD-I"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "RG-LINK-ORDER-INCOMPLETE"
+      ]
+    },
+    {
+      "id": "two_orders_one_unmatched",
+      "documents": [
+        {
+          "name": "发票A.txt",
+          "lines": [
+            "发票金额：100",
+            "订单编号：ORD-J1"
+          ]
+        },
+        {
+          "name": "付款凭证1.txt",
+          "lines": [
+            "支付金额：100",
+            "订单编号：ORD-J1"
+          ]
+        },
+        {
+          "name": "发票B.txt",
+          "lines": [
+            "发票金额：200",
+            "订单编号：ORD-J2"
+          ]
+        },
+        {
+          "name": "付款凭证2.txt",
+          "lines": [
+            "支付金额：200",
+            "订单编号：ORD-J2"
+          ]
+        },
+        {
+          "name": "付款凭证3.txt",
+          "lines": [
+            "支付金额：300",
+            "订单编号：ORD-J3"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "RG-LINK-ORDER-MATCH",
+        "RG-LINK-UNMATCHED"
+      ]
+    },
+    {
+      "id": "no_linkable_financial_documents",
+      "documents": [
+        {
+          "name": "会议通知.txt",
+          "lines": [
+            "会议日期：2026-12-02 至 2026-12-04"
+          ]
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "id": "invoice_only",
+      "documents": [
+        {
+          "name": "发票A.txt",
+          "lines": [
+            "发票金额：200",
+            "订单编号：ORD-K"
+          ]
+        },
+        {
+          "name": "发票B.txt",
+          "lines": [
+            "发票金额：100",
+            "订单编号：ORD-L"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "RG-LINK-UNMATCHED"
+      ]
+    },
+    {
+      "id": "partial_identifier_coverage",
+      "documents": [
+        {
+          "name": "发票A.txt",
+          "lines": [
+            "发票金额：200",
+            "订单编号：ORD-M"
+          ]
+        },
+        {
+          "name": "发票B.txt",
+          "lines": [
+            "发票金额：100"
+          ]
+        },
+        {
+          "name": "付款凭证.txt",
+          "lines": [
+            "支付金额：200",
+            "订单编号：ORD-M"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "RG-LINK-ORDER-MATCH",
+        "RG-LINK-UNMATCHED"
+      ]
+    }
+  ]
+}
