@@ -32,7 +32,16 @@ def confirm_invoice_payment_pair(
 
     invoice_file = str(invoice.get("来源文件") or "未命名发票")
     payment_file = str(payment.get("来源文件") or "未命名付款凭证")
-    if invoice_file == payment_file:
+    invoice_index = invoice.get("文件序号")
+    payment_index = payment.get("文件序号")
+    same_source = (
+        invoice_index is not None and payment_index is not None
+        and invoice_index == payment_index
+    ) or (
+        invoice_index is None and payment_index is None
+        and invoice_file == payment_file
+    )
+    if same_source:
         raise ValueError("发票与付款凭证必须选择不同的文件。")
 
     invoice_order = str(invoice.get("订单号") or "").strip()
