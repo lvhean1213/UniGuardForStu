@@ -149,6 +149,7 @@ if st.button("开始预审", type="primary", disabled=not files, use_container_w
     st.session_state.pop("manual_pair_confirmed", None)
     st.session_state.pop("manual_pair_invoice", None)
     st.session_state.pop("manual_pair_payment", None)
+    st.session_state.pop("manual_pair_signature", None)
     if mode == "研究生报账预审":
         extracted = []
         for document_index, document in enumerate(documents, 1):
@@ -270,6 +271,26 @@ if report:
                         "我已核对两份原始凭证，并确认它们属于同一笔交易",
                         key="manual_pair_confirmed",
                     )
+                    pair_signature = json.dumps(
+                        {
+                            "invoice": corrected[invoice_index],
+                            "payment": corrected[payment_index],
+                            "confirmed": confirmed,
+                        },
+                        ensure_ascii=False,
+                        sort_keys=True,
+                        default=str,
+                    )
+                    previous_signature = st.session_state.get("manual_pair_signature")
+                    if previous_signature and previous_signature != pair_signature:
+                        report.findings = [
+                            item for item in report.findings
+                            if not item.code.startswith("RG-MANUAL-PAIR-")
+                        ]
+                        report.status = aggregate_status(report.findings)
+                        st.session_state["report"] = report
+                        st.session_state.pop("manual_pair_signature", None)
+
                     if st.button("确认关联并核对金额", key="confirm_manual_pair"):
                         try:
                             finding = confirm_invoice_payment_pair(
@@ -284,6 +305,7 @@ if report:
                             report.findings.append(finding)
                             report.status = aggregate_status(report.findings)
                             st.session_state["report"] = report
+                            st.session_state["manual_pair_signature"] = pair_signature
                             st.success(f"{finding.title}：{finding.detail}")
                         except ValueError as exc:
                             st.error(str(exc))
