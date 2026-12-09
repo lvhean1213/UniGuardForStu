@@ -7,7 +7,7 @@ import streamlit as st
 
 from uniguard.checklist import build_checklist, checklist_as_csv, checklist_as_markdown
 from uniguard.engine import audit_reimbursement, audit_submission
-from uniguard.evidence_viewer import render_evidence_image
+from uniguard.evidence_viewer import render_evidence_preview
 from uniguard.manual_review import confirm_invoice_payment_pair
 from uniguard.models import AuditStatus, aggregate_status
 from uniguard.reconciliation import extract_record
@@ -378,7 +378,7 @@ if report:
         "text/markdown", use_container_width=True,
     )
 
-    st.subheader("证据定位与文件预览")
+    st.subheader("证据定位与原文高亮")
     candidates = [(index, finding) for index, finding in enumerate(report.findings) if finding.evidence]
     if not candidates:
         st.caption("当前检查项没有可定位的文件证据。")
@@ -406,13 +406,21 @@ if report:
             contents = st.session_state.get("preview_sources", {}).get(evidence.file_name)
             if contents:
                 try:
-                    image = render_evidence_image(evidence, contents)
+                    preview = render_evidence_preview(evidence, contents)
                 except (ValueError, RuntimeError, OSError) as exc:
                     st.warning(f"无法渲染该证据页面：{exc}")
                 else:
-                    if image:
-                        st.image(image, caption=f"{evidence.file_name} · {evidence.locator}", use_container_width=True)
+                    if preview.image_png:
+                        if preview.highlighted:
+                            st.success(preview.message)
+                        else:
+                            st.info(preview.message)
+                        st.image(
+                            preview.image_png,
+                            caption=f"{evidence.file_name} · {evidence.locator}",
+                            use_container_width=True,
+                        )
                     else:
-                        st.caption("当前格式或定位信息不支持可视化预览；已显示提取到的文本证据。")
+                        st.caption(preview.message)
             else:
                 st.caption("当前会话中未找到原始文件，无法生成可视化预览。")
