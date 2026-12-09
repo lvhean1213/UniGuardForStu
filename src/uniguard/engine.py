@@ -19,7 +19,7 @@ KEYWORDS = {
     "获奖证明": ("获奖证明", "获奖证书", "award certificate"),
 }
 
-def _matches(req: str, docs: list[ParsedDocument]) -> bool:
+def matches_required_document(req: str, docs: list[ParsedDocument]) -> bool:
     req = req.strip().lower()
     for doc in docs:
         hay = f"{doc.file_name}\n{doc.text}".lower()
@@ -31,6 +31,10 @@ def _matches(req: str, docs: list[ParsedDocument]) -> bool:
             if any(word.lower() in req for word in words) and any(word.lower() in hay for word in words):
                 return True
     return False
+
+
+# Backwards-compatible private alias for existing integrations.
+_matches = matches_required_document
 
 def audit_submission(
     documents: list[ParsedDocument],
@@ -45,7 +49,7 @@ def audit_submission(
     else:
         missing = [
             item for item in (required_documents or [])
-            if item.strip() and not _matches(item, documents)
+            if item.strip() and not matches_required_document(item, documents)
         ]
         findings.append(Finding(
             "SG-MISSING-001" if missing else "SG-MISSING-000",
