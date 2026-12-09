@@ -42,7 +42,7 @@ Requires Python 3.11 or newer.
 git clone https://github.com/lvhean1213/UniGuardForStu.git
 cd UniGuardForStu
 python -m venv .venv
-# Windows PowerShell: .venv\\Scripts\\Activate.ps1
+# Windows PowerShell: .venv\Scripts\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
 streamlit run app.py
@@ -79,7 +79,11 @@ GitHub Actions runs the test suite on pushes to `main` and `feat/**`, and on pul
 7. For reimbursement, optionally enter the declared total, line-item amounts, invoice/payment pair, and conference/lodging dates.
 8. Click **开始预审**, inspect each finding and its evidence, then export JSON or Markdown.
 
-## Synthetic demo data\n\nSee [examples/demo_reimbursement](examples/demo_reimbursement/). The bundle is intentionally fictional and contains an invoice/payment amount mismatch and lodging dates outside the conference window so you can see the human-review workflow.\n\n## Example Rule Pack
+## Synthetic demo data
+
+See [examples/demo_reimbursement](examples/demo_reimbursement/). The bundle is intentionally fictional and contains an invoice/payment amount mismatch and lodging dates outside the conference window so you can see the human-review workflow.
+
+## Example Rule Pack
 
 See [rules/examples/reimbursement_template.yaml](rules/examples/reimbursement_template.yaml). It is intentionally unconfirmed and contains illustrative placeholders, not a real university's reimbursement policy.
 
