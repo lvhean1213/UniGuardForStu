@@ -200,7 +200,18 @@ def reconcile_reimbursement(documents: list[ParsedDocument]) -> list[Finding]:
     if len(forms) == 1 and invoices:
         claim = forms[0].get("amount")
         amounts = [r.get("amount") for r in invoices]
-        if claim is not None and all(amount is not None for amount in amounts):
+        invoice_ids = [str(r.get("invoice_id")).strip().upper() for r in invoices if r.get("invoice_id")]
+        duplicates = len(invoice_ids) != len(set(invoice_ids))
+        if duplicates:
+            findings.append(Finding(
+                "RG-AUTO-CLAIM-UNSAFE",
+                AuditStatus.NEEDS_HUMAN_REVIEW,
+                "发票号码重复，暂不计算报销单与发票合计",
+                "同一发票号码出现在多份文件中，可能为重复扫描件或同一发票不同版本。",
+                "请先排除重复发票，再核算报销金额。",
+                forms[0].ev("amount") + [ev for r in invoices for ev in r.ev("invoice_id")],
+            ))
+        elif claim is not None and all(amount is not None for amount in amounts):
             total = sum(amounts, Decimal("0"))
             findings.append(Finding(
                 "RG-AUTO-CLAIM" if claim == total else "RG-AUTO-CLAIM-DIFF",
