@@ -2,9 +2,9 @@
 
 **UniGuard** is an evidence-backed preflight assistant for university students and graduate researchers. It reviews a bundle of documents before submission and helps identify missing materials, likely document types, cross-document field conflicts, reimbursement arithmetic discrepancies, and policy checks that require human review.
 
-> MVP 0.3 is a local-first prototype. It is not an official university, tax, financial, or audit approval system. It does not verify signature or stamp authenticity, and it does not determine whether an expense is reimbursable unless the user has configured and confirmed the applicable institutional rules.
+> MVP 0.4 is a local-first prototype. It is not an official university, tax, financial, or audit approval system. It does not verify signature or stamp authenticity, and it does not determine whether an expense is reimbursable unless the user has configured and confirmed the applicable institutional rules.
 
-## MVP 0.3 capabilities
+## MVP 0.4 capabilities
 
 ### SubmitGuard
 - Upload PDF, DOCX, XLSX, CSV, TXT, Markdown, and common image files.
@@ -16,6 +16,9 @@
 - Mark low-confidence classifications for human review.
 
 ### ReimbursementGuard
+- V0.4: extract explicitly labeled Chinese invoice fields (发票号码、开票日期、价税合计、购买方、销售方、订单号) and payment order references.
+- V0.4: group **multiple** invoices and payments only when their **explicit order identifiers match**. Show candidate group totals and mismatches with file evidence; never pair by amount or upload order alone.
+- V0.4: flag duplicate invoice numbers/transaction IDs and prevent automatic summation of affected groups.
 - Automatically extract explicitly labeled invoice, payment, reimbursement, meeting and hotel date fields from supported text-based files.
 - Offer **candidate** invoice/payment links only when a single invoice and single payment proof are recognized; multiple invoices/payments are deliberately not paired by order.
 - Flag name differences, claim-vs-invoice sums and lodging dates outside a meeting as **NEEDS_HUMAN_REVIEW**, with original file evidence.
@@ -63,6 +66,21 @@ pip install -e ".[dev,ocr]"
 ```
 
 On Ubuntu/Debian, the system packages are commonly named `tesseract-ocr` and `tesseract-ocr-chi-sim`. The Tesseract executable must be available on PATH. If it is unavailable, UniGuard reports OCR as unavailable and continues without OCR text.
+
+## Synthetic linkage benchmark
+
+After installing the project dependencies, run:
+
+```bash
+python -m benchmark.evaluate_v0_4
+```
+
+The evaluator runs 12 manually labeled synthetic scenarios from
+[`benchmark/scenarios_v0_4.json`](benchmark/scenarios_v0_4.json).
+It reports **scenario-level finding-type** exact match, precision and recall.
+These metrics are useful for reproducibility and regressions; **they do not
+measure accuracy on real receipts, OCR scans, different schools, or invoices**.
+Use `pytest` to run the full regression suite.
 
 ## Tests
 
@@ -148,6 +166,7 @@ Known limitations:
 - Policy candidate extraction is not a legal/policy interpretation system. It may miss clauses, misunderstand exceptions, or extract irrelevant statements.
 - A draft Rule Pack is never active by default. A person must verify it against the source policy and set `confirmed: true`.
 - Amount-limit checks only work when the configured field can be extracted. No school-specific rules are enabled by default.
+- Multi-document groups require matching, explicitly labeled order numbers, but those numbers do not verify financial transactions. Multiple payments can include refunds or split charges and must be checked manually.
 - Automatic reconciliation does **not** perform complete Chinese VAT invoice verification, bank transaction verification or authoritative linkage of multiple transactions.
 - Field extraction is label-based; it does not infer unlabeled facts.
 - OCR accuracy depends on scan quality, Tesseract installation, and language data.
@@ -163,8 +182,8 @@ Known limitations:
 
 ## Roadmap
 
-- V0.4: broader invoice field formats, OCR correction UI, PDF highlighting and robust one-to-many receipt reconciliation.
-- V0.4: reusable student profile fields, batch report generation, and review workflow.
+- V0.5: better scanned Chinese invoice extraction, OCR correction UI, PDF field highlighting, and reviewed invoice-to-payment matching suggestions.
+- Later: reusable student profile fields, batch reports, and workflows.
 - Later: optional LLM-assisted requirement parsing with human confirmation, institution-specific rule versioning, and evaluation benchmarks.
 
 ## License
