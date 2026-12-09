@@ -47,8 +47,12 @@ def classify_document(document: ParsedDocument) -> Classification:
         return Classification(document.file_name, "unknown", 0.0, [], True)
     ranked.sort(reverse=True)
     best_score, _, category, terms = ranked[0]
+    second_category = ranked[1][2] if len(ranked) > 1 else None
     second_score = ranked[1][0] if len(ranked) > 1 else 0
-    tied = second_score == best_score
+    # A specific subtype (hotel invoice) naturally also matches its parent (invoice).
+    subtype_parent = {"hotel_invoice": "invoice"}
+    parent_overlap = subtype_parent.get(category) == second_category
+    tied = second_score == best_score and not parent_overlap
     # Confidence is deliberately conservative and must not be read as a probability.
     confidence = 0.45 if tied else 0.65 if best_score == 1 else 0.82 if best_score < 4 else 0.93
     return Classification(document.file_name, category, confidence, terms, tied or confidence < 0.7)
