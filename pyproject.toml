@@ -9,7 +9,7 @@ description = "Evidence-backed submission and reimbursement preflight checks for
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-dependencies = ["streamlit>=1.40,<2.0", "PyMuPDF>=1.24,<2.0", "python-docx>=1.1,<2.0", "openpyxl>=3.1,<4.0", "Pillow>=10.4,<13.0"]
+dependencies = ["streamlit>=1.40,<2.0", "PyMuPDF>=1.24,<2.0", "python-docx>=1.1,<2.0", "openpyxl>=3.1,<4.0", "Pillow>=10.4,<13.0", "PyYAML>=6.0,<7.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "pytest-cov>=5.0"]
