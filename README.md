@@ -114,7 +114,10 @@ Review the **证据定位与文件预览** section to inspect a finding's source
 5. Review the candidate rules against the original policy. Do not enable a Rule Pack until it has been verified by a person familiar with the institution's current policy.
 6. Optionally upload a previously reviewed YAML Rule Pack.
 7. For reimbursement, optionally enter the declared total, line-item amounts, invoice/payment pair, and conference/lodging dates.
-8. Click **开始预审**, inspect each finding and its evidence, then export JSON or Markdown.
+8. Click **开始预审** and inspect each finding and its evidence.
+9. In reimbursement mode, correct OCR-extracted fields in the editable table; the original file and evidence excerpt remain unchanged.
+10. If you have checked the original documents, manually select an invoice and payment proof, tick the explicit confirmation box, and generate a human-review amount comparison.
+11. Export the corrected field table (JSON/CSV), reimbursement checklist (Markdown/CSV), and audit report (JSON/Markdown).
 
 ## Synthetic demo data
 
