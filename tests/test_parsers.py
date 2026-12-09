@@ -80,3 +80,45 @@ def test_sparse_text_pdf_uses_ocr_fallback(monkeypatch):
     assert parsed.metadata["ocr_pages"][0]["native_char_count"] < 40
     assert parsed.metadata["ocr_pages"][0]["selected_source"] == "text_plus_ocr"
     assert parsed.metadata["ocr_pages"][0]["ocr_status"] == "success"
+
+
+
+def test_pdf_parser_emits_line_level_evidence_with_page_locator():
+    import fitz
+
+    pdf = fitz.open()
+    page = pdf.new_page()
+    page.insert_text((72, 72), "Invoice total: 100.00")
+    page.insert_text((72, 100), "Invoice number: INV-001")
+    payload = pdf.tobytes()
+    pdf.close()
+
+    parsed = parse_document("invoice.pdf", payload)
+    evidence = [item for item in parsed.evidence_items if item.locator == "Page 1"]
+
+    assert any(item.excerpt == "Invoice total: 100.00" for item in evidence)
+    assert any(item.excerpt == "Invoice number: INV-001" for item in evidence)
+    assert all(len(item.excerpt) < 100 for item in evidence)
+
+
+def test_ocr_pdf_evidence_is_marked_without_claiming_text_coordinates(monkeypatch):
+    import sys
+    import fitz
+    from types import SimpleNamespace
+
+    monkeypatch.setitem(sys.modules, "pytesseract", SimpleNamespace(
+        image_to_string=lambda image, lang, config=None: (
+            "Invoice total: 100.00\nInvoice number: INV-001"
+        )
+    ))
+    pdf = fitz.open()
+    page = pdf.new_page()
+    page.insert_text((72, 72), "Header")
+    payload = pdf.tobytes()
+    pdf.close()
+
+    parsed = parse_document("scanned_invoice.pdf", payload, enable_ocr=True)
+    ocr_evidence = [item for item in parsed.evidence_items if item.locator == "Page 1 (OCR)"]
+
+    assert any(item.excerpt == "Invoice total: 100.00" for item in ocr_evidence)
+    assert any(item.excerpt == "Invoice number: INV-001" for item in ocr_evidence)
