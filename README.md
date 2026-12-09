@@ -1,10 +1,10 @@
 # UniGuardForStu
 
-**UniGuard** is an evidence-backed preflight assistant for university students and graduate researchers. It checks a bundle of documents before submission and helps identify missing materials, cross-document field conflicts, reimbursement arithmetic discrepancies, and date ranges that need human review.
+**UniGuard** is an evidence-backed preflight assistant for university students and graduate researchers. It reviews a bundle of documents before submission and helps identify missing materials, likely document types, cross-document field conflicts, reimbursement arithmetic discrepancies, and policy checks that require human review.
 
-> MVP 0.1 is a local-first prototype. It is not an official university, tax, financial, or audit approval system. It does not verify signatures or stamp authenticity, and it does not decide whether an expense is reimbursable under a particular institution's policy.
+> MVP 0.2 is a local-first prototype. It is not an official university, tax, financial, or audit approval system. It does not verify signature or stamp authenticity, and it does not determine whether an expense is reimbursable unless the user has configured and confirmed the applicable institutional rules.
 
-## MVP 0.1 capabilities
+## MVP 0.2 capabilities
 
 ### SubmitGuard
 - Upload PDF, DOCX, XLSX, CSV, TXT, Markdown, and common image files.
@@ -12,14 +12,27 @@
 - Extract labeled fields such as name, student ID, phone, graduation date, project ID/name, and selected amounts.
 - Flag conflicts across documents with source file and page/paragraph/cell evidence locations.
 - Detect byte-identical duplicate files.
-- Read image dimensions and mark image content/signature/stamp checks for human review.
+- Heuristically classify common documents: invoice, payment proof, conference notice, reimbursement form, travel ticket, transcript, application form, award certificate, and identity document.
+- Mark low-confidence classifications for human review.
 
 ### ReimbursementGuard
 - Reuse submission checks for reimbursement bundles.
 - Recalculate a declared total from user-entered line-item amounts using Decimal arithmetic.
 - Compare invoice and payment amounts when a pair is supplied.
 - Compare conference and lodging date ranges; out-of-window lodging is sent for human review rather than automatically called non-compliant.
-- Export an audit report as JSON or Markdown.
+- Apply user-configured campus Rule Packs after they have been explicitly confirmed.
+- Export audit reports as JSON or Markdown.
+
+### Campus Rule Pack
+- Load versioned YAML rules for required document types, required fields, and amount limits.
+- Validate Rule Pack schema and reject unsupported rule types.
+- Upload a school policy PDF/DOCX/TXT/Markdown file and extract candidate clauses using transparent keyword patterns.
+- Download a draft YAML Rule Pack. Drafts default to `confirmed: false` and cannot enforce policy until a human reviews the source policy and changes it to `confirmed: true`.
+
+### Optional OCR
+- OCR can be attempted for scanned PDF pages and image uploads.
+- Install the Python optional dependency and the external Tesseract executable plus the required language data.
+- OCR output is evidence for review, not a guarantee of accurate recognition.
 
 ## Quick start
 
@@ -37,19 +50,44 @@ streamlit run app.py
 
 Open the local URL printed by Streamlit (usually http://localhost:8501).
 
+### Enable OCR (optional)
+
+Install Tesseract on the operating system and install the Chinese and English language packs. Then:
+
+```bash
+pip install -e ".[dev,ocr]"
+```
+
+On Ubuntu/Debian, the system packages are commonly named `tesseract-ocr` and `tesseract-ocr-chi-sim`. The Tesseract executable must be available on PATH. If it is unavailable, UniGuard reports OCR as unavailable and continues without OCR text.
+
 ## Tests
 
 ```bash
 pytest
 ```
 
+GitHub Actions runs the test suite on pushes to `main` and `feat/**`, and on pull requests targeting `main`.
+
 ## Typical workflow
 
 1. Select **材料提交预审** or **研究生报账预审**.
 2. Upload the files for one submission bundle.
 3. Edit the required-document checklist to match the actual school/department notice.
-4. For reimbursement, optionally enter the declared total, line-item amounts, invoice/payment pair, and conference/lodging dates.
-5. Click **开始预审**, inspect each finding and its evidence location, then export JSON or Markdown.
+4. Optionally upload an institutional policy document to draft candidate rules.
+5. Review the candidate rules against the original policy. Do not enable a Rule Pack until it has been verified by a person familiar with the institution's current policy.
+6. Optionally upload a previously reviewed YAML Rule Pack.
+7. For reimbursement, optionally enter the declared total, line-item amounts, invoice/payment pair, and conference/lodging dates.
+8. Click **开始预审**, inspect each finding and its evidence, then export JSON or Markdown.
+
+## Example Rule Pack
+
+See [rules/examples/reimbursement_template.yaml](rules/examples/reimbursement_template.yaml). It is intentionally unconfirmed and contains illustrative placeholders, not a real university's reimbursement policy.
+
+A Rule Pack uses `schema_version: 1` and must include `pack_id`, `name`, `institution`, `rules`, and a boolean `confirmed`. Supported rule types:
+
+- `required_document`: require a recognized document category.
+- `required_field`: check whether a labeled field was extracted from a recognized document.
+- `amount_limit`: compare an extracted amount field with a configured upper limit.
 
 ## Architecture
 
@@ -57,14 +95,17 @@ pytest
 PDF / DOCX / XLSX / CSV / TXT / Images
                  |
           Document Parsers
+       (optional Tesseract OCR)
                  |
        Evidence + Field Extraction
+                 |
+       Heuristic Document Classifier
                  |
           Deterministic Rules
           /               \\
    SubmitGuard        ReimbursementGuard
           \\               /
-           Findings + Evidence
+          Campus Rule Pack
                   |
          PASS / WARNING / FAIL /
           NEEDS_HUMAN_REVIEW
@@ -72,39 +113,40 @@ PDF / DOCX / XLSX / CSV / TXT / Images
         Streamlit UI + JSON/MD
 ```
 
-The MVP uses deterministic code for file metadata, arithmetic, and date comparisons. LLM-based requirement interpretation is not required for this release.
+The MVP uses deterministic code for file metadata, arithmetic, and date comparisons. Document classification and policy clause extraction are transparent keyword heuristics. LLM-based requirement interpretation is not required or included in this release.
 
 ## Supported formats and limitations
 
 | Format | MVP behavior |
 |---|---|
-| PDF | Extract text by page using PyMuPDF; scanned PDFs may have no extractable text |
+| PDF | Extract text by page using PyMuPDF; scanned pages can optionally use OCR |
 | DOCX | Extract paragraphs and tables |
 | XLSX | Extract non-empty cells with sheet/cell coordinates |
 | CSV/TXT/MD | Extract text by line |
-| PNG/JPG/JPEG/WEBP | Read dimensions and metadata; OCR is not enabled |
+| PNG/JPG/JPEG/WEBP | Read dimensions and optionally OCR text |
 
 Known limitations:
-- Requirement matching is keyword-based and must be reviewed by the user.
+- Requirement matching and document classification are heuristic; ambiguous results require human review.
+- Policy candidate extraction is not a legal/policy interpretation system. It may miss clauses, misunderstand exceptions, or extract irrelevant statements.
+- A draft Rule Pack is never active by default. A person must verify it against the source policy and set `confirmed: true`.
+- Amount-limit checks only work when the configured field can be extracted. No school-specific rules are enabled by default.
 - Field extraction is label-based; it does not infer unlabeled facts.
-- Scanned PDFs and images need OCR in a later release.
+- OCR accuracy depends on scan quality, Tesseract installation, and language data.
 - Signature and stamp presence/authenticity are not verified.
-- School-specific reimbursement caps, eligible categories, and approval chains are not encoded by default.
 - Invoice/payment differences and travel-date exceptions are flagged for human review, not treated as proof of misconduct.
 
 ## Privacy
 
 - Run locally for sensitive student and finance documents.
-- Do not commit real invoices, IDs, transcripts, bank details, API keys, or .env files.
+- Do not commit real invoices, IDs, transcripts, bank details, API keys, or `.env` files.
 - Use synthetic or redacted files in issues, pull requests, and demos.
 - Uploaded files are processed in the running app session; this MVP does not persist them to a database.
 
 ## Roadmap
 
-- V0.2: configurable Rule Packs (YAML/JSON), better Chinese field extraction, PDF page preview, optional OCR.
-- V0.3: school-specific reimbursement rules with source citations and effective dates.
+- V0.3: OCR review UI, stronger Chinese field extraction, PDF page preview, and rule evaluation test fixtures.
 - V0.4: reusable student profile fields, batch report generation, and review workflow.
-- Later: optional LLM-assisted requirement parsing with human confirmation and evaluation benchmarks.
+- Later: optional LLM-assisted requirement parsing with human confirmation, institution-specific rule versioning, and evaluation benchmarks.
 
 ## License
 
