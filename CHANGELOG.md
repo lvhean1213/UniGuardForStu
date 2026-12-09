@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+- Added line-level PDF evidence excerpts while preserving page locators and explicit OCR provenance.
+- Added exact-text highlighting for matching native PDF text in an in-memory page preview.
+- Added page-only fallback for OCR evidence without saved word boxes, image-only/scanned PDFs, long excerpts, out-of-range pages and unmatched text.
+- Kept original uploaded PDF bytes immutable; preview annotations are never written back to source files.
+- Added regression tests for exact highlights, OCR/page-only fallbacks, strict locators, unmatched text and source immutability.
+
 ## 0.5.0
 - Added grayscale, autocontrast and bounded upscaling preprocessing before Tesseract OCR.
 - Added OCR fallback for PDF pages with sparse native text layers, including mixed text/scanned pages.
