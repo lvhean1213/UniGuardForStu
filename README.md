@@ -2,9 +2,9 @@
 
 **UniGuard** is an evidence-backed preflight assistant for university students and graduate researchers. It reviews a bundle of documents before submission and helps identify missing materials, likely document types, cross-document field conflicts, reimbursement arithmetic discrepancies, and policy checks that require human review.
 
-> MVP 0.5 is a local-first prototype. It is not an official university, tax, financial, or audit approval system. It does not verify signature or stamp authenticity, and it does not determine whether an expense is reimbursable unless the user has configured and confirmed the applicable institutional rules.
+> MVP 0.6 is a local-first prototype. It is not an official university, tax, financial, or audit approval system. It does not verify signature or stamp authenticity, and it does not determine whether an expense is reimbursable unless the user has configured and confirmed the applicable institutional rules.
 
-## MVP 0.5 capabilities
+## MVP 0.6 capabilities
 
 ### SubmitGuard
 - Upload PDF, DOCX, XLSX, CSV, TXT, Markdown, and common image files.
@@ -24,6 +24,10 @@
 - V0.5: let users correct extracted invoice/payment fields in the local Streamlit session, with original source evidence retained and downloadable corrected-field JSON/CSV.
 - V0.5: let users explicitly select an invoice and payment proof, confirm their relationship after checking the originals, and compare the corrected amounts. The resulting finding always remains NEEDS_HUMAN_REVIEW.
 - V0.5: export the user-provided reimbursement checklist as Markdown or CSV, with candidate filenames and missing-item prompts.
+- V0.6: retain PDF evidence as page-level, line-level excerpts so extracted fields can be traced back to the source page.
+- V0.6: search the PDF's native text layer for the exact evidence excerpt and draw highlights on an in-memory page preview; the uploaded PDF bytes are never changed.
+- V0.6: clearly fall back to page-only preview when evidence came from OCR without saved word boxes, the PDF page has no searchable text layer, the excerpt is too long, or exact text search finds no match.
+
 - Automatically extract explicitly labeled invoice, payment, reimbursement, meeting and hotel date fields from supported text-based files.
 - Offer a candidate comparison for a single invoice/payment pair; for multiple documents, group only by an explicitly shared order ID and keep the result in human review.
 - Flag name differences, claim-vs-invoice sums and lodging dates outside a meeting as **NEEDS_HUMAN_REVIEW**, with original file evidence.
@@ -178,6 +182,8 @@ Known limitations:
 - Automatic reconciliation does **not** perform complete Chinese VAT invoice verification, bank transaction verification or authoritative linkage of multiple transactions.
 - Field extraction is label-based; it does not infer unlabeled facts.
 - OCR accuracy depends on scan quality, Tesseract installation, language data and document layout. Preprocessing and sparse-page fallback are usability improvements, not a guarantee of accurate extraction.
+- PDF text highlights are generated only from exact searches in the native PDF text layer. OCR evidence without persisted word bounding boxes is shown at page level only; no coordinates are guessed.
+- Evidence highlighting is a temporary raster preview. It does not alter, annotate, or replace the uploaded source PDF.
 - Manual field corrections are session-local and do not modify source files. Re-run or re-upload the bundle to start a new review.
 - A user-confirmed invoice/payment pair records the user's explicit selection; it does not independently verify the relationship or transaction authenticity.
 - Checklist matches are heuristic candidate filenames, not confirmation that a required document is complete or compliant.
@@ -193,7 +199,7 @@ Known limitations:
 
 ## Roadmap
 
-- V0.6: PDF evidence highlighting, multi-pair review history, OCR quality evaluation on consented/redacted real samples, and reusable student profiles.
+- V0.7: multi-pair review history, OCR quality evaluation on consented/redacted real samples, and reusable student profiles.
 - Later: reusable student profile fields, batch reports, and workflows.
 - Later: optional LLM-assisted requirement parsing with human confirmation, institution-specific rule versioning, and evaluation benchmarks.
 
