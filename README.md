@@ -2,9 +2,9 @@
 
 **UniGuard** is an evidence-backed preflight assistant for university students and graduate researchers. It reviews a bundle of documents before submission and helps identify missing materials, likely document types, cross-document field conflicts, reimbursement arithmetic discrepancies, and policy checks that require human review.
 
-> MVP 0.4 is a local-first prototype. It is not an official university, tax, financial, or audit approval system. It does not verify signature or stamp authenticity, and it does not determine whether an expense is reimbursable unless the user has configured and confirmed the applicable institutional rules.
+> MVP 0.5 is a local-first prototype. It is not an official university, tax, financial, or audit approval system. It does not verify signature or stamp authenticity, and it does not determine whether an expense is reimbursable unless the user has configured and confirmed the applicable institutional rules.
 
-## MVP 0.4 capabilities
+## MVP 0.5 capabilities
 
 ### SubmitGuard
 - Upload PDF, DOCX, XLSX, CSV, TXT, Markdown, and common image files.
@@ -19,6 +19,11 @@
 - V0.4: extract explicitly labeled Chinese invoice fields (发票号码、开票日期、价税合计、购买方、销售方、订单号) and payment order references.
 - V0.4: group **multiple** invoices and payments only when their **explicit order identifiers match**. Show candidate group totals and mismatches with file evidence; never pair by amount or upload order alone.
 - V0.4: flag duplicate invoice numbers/transaction IDs and prevent automatic summation of affected groups.
+- V0.5: preprocess OCR inputs with grayscale, autocontrast and bounded upscaling; retry PDF pages with sparse native text layers to support mixed text/scanned documents.
+- V0.5: display page-level OCR diagnostics (native text count, OCR text count, selected source and engine status) without presenting heuristic confidence as a probability.
+- V0.5: let users correct extracted invoice/payment fields in the local Streamlit session, with original source evidence retained and downloadable corrected-field JSON/CSV.
+- V0.5: let users explicitly select an invoice and payment proof, confirm their relationship after checking the originals, and compare the corrected amounts. The resulting finding always remains NEEDS_HUMAN_REVIEW.
+- V0.5: export the user-provided reimbursement checklist as Markdown or CSV, with candidate filenames and missing-item prompts.
 - Automatically extract explicitly labeled invoice, payment, reimbursement, meeting and hotel date fields from supported text-based files.
 - Offer **candidate** invoice/payment links only when a single invoice and single payment proof are recognized; multiple invoices/payments are deliberately not paired by order.
 - Flag name differences, claim-vs-invoice sums and lodging dates outside a meeting as **NEEDS_HUMAN_REVIEW**, with original file evidence.
@@ -169,7 +174,10 @@ Known limitations:
 - Multi-document groups require matching, explicitly labeled order numbers, but those numbers do not verify financial transactions. Multiple payments can include refunds or split charges and must be checked manually.
 - Automatic reconciliation does **not** perform complete Chinese VAT invoice verification, bank transaction verification or authoritative linkage of multiple transactions.
 - Field extraction is label-based; it does not infer unlabeled facts.
-- OCR accuracy depends on scan quality, Tesseract installation, and language data.
+- OCR accuracy depends on scan quality, Tesseract installation, language data and document layout. Preprocessing and sparse-page fallback are usability improvements, not a guarantee of accurate extraction.
+- Manual field corrections are session-local and do not modify source files. Re-run or re-upload the bundle to start a new review.
+- A user-confirmed invoice/payment pair records the user's explicit selection; it does not independently verify the relationship or transaction authenticity.
+- Checklist matches are heuristic candidate filenames, not confirmation that a required document is complete or compliant.
 - Signature and stamp presence/authenticity are not verified.
 - Invoice/payment differences and travel-date exceptions are flagged for human review, not treated as proof of misconduct.
 
@@ -182,7 +190,7 @@ Known limitations:
 
 ## Roadmap
 
-- V0.5: better scanned Chinese invoice extraction, OCR correction UI, PDF field highlighting, and reviewed invoice-to-payment matching suggestions.
+- V0.6: PDF evidence highlighting, multi-pair review history, OCR quality evaluation on consented/redacted real samples, and reusable student profiles.
 - Later: reusable student profile fields, batch reports, and workflows.
 - Later: optional LLM-assisted requirement parsing with human confirmation, institution-specific rule versioning, and evaluation benchmarks.
 
