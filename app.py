@@ -1,10 +1,15 @@
+import csv
+import io
+import json
 import os
 
 import streamlit as st
 
+from uniguard.checklist import build_checklist, checklist_as_csv, checklist_as_markdown
 from uniguard.engine import audit_reimbursement, audit_submission
 from uniguard.evidence_viewer import render_evidence_image
-from uniguard.models import AuditStatus
+from uniguard.manual_review import confirm_invoice_payment_pair
+from uniguard.models import AuditStatus, aggregate_status
 from uniguard.reconciliation import extract_record
 from uniguard.parsers import DocumentParseError, parse_document, parse_many
 from uniguard.policy_drafter import draft_rule_candidates, draft_rule_pack_yaml
@@ -13,10 +18,10 @@ from uniguard.rules import RulePackError, load_rule_pack
 
 st.set_page_config(page_title="UniGuard | Campus Preflight", page_icon="🛡️", layout="wide")
 st.title("🛡️ UniGuard")
-st.caption("面向大学生与研究生的材料提交、科研报账预审助手 · MVP 0.4")
+st.caption("面向大学生与研究生的材料提交、科研报账预审助手 · MVP 0.5")
 st.info(
-    "当前版本支持材料清单、字段一致性、启发式材料分类、可配置规则包、金额与日期检查。"
-    "规则包必须经人工对照学校现行制度确认；系统不验证公章真伪，也不替代学校财务审核。"
+    "当前版本支持材料清单、字段一致性、扫描件 OCR 辅助、票据字段人工修正及人工确认配对。"
+    "所有自动识别与金额核对均为候选提示；规则包必须经人工确认，系统不替代学校财务审核。"
 )
 
 with st.sidebar:
@@ -137,12 +142,19 @@ if st.button("开始预审", type="primary", disabled=not files, use_container_w
         report = audit_reimbursement(
             documents, required_documents=required, rule_pack=rule_pack, **args
         )
+    st.session_state["parsed_documents"] = documents
+    st.session_state["required_documents"] = required
+    st.session_state.pop("corrected_records", None)
+    st.session_state.pop("corrected_invoice_fields", None)
+    st.session_state.pop("manual_pair_confirmed", None)
     if mode == "研究生报账预审":
         extracted = []
-        for document in documents:
+        for document_index, document in enumerate(documents, 1):
             record = extract_record(document)
             if record.category in {"invoice", "hotel_invoice", "payment_proof", "reimbursement_form", "conference_notice"}:
+                amount_evidence = record.ev("amount")
                 extracted.append({
+                    "文件序号": document_index,
                     "来源文件": record.file_name,
                     "识别类型": record.category,
                     "金额": str(record.get("amount") or ""),
@@ -152,6 +164,8 @@ if st.button("开始预审", type="primary", disabled=not files, use_container_w
                     "购买方": str(record.get("buyer") or ""),
                     "销售方": str(record.get("seller") or ""),
                     "付款流水号": str(record.get("transaction_id") or ""),
+                    "金额证据位置": amount_evidence[0].locator if amount_evidence else "",
+                    "金额原文": amount_evidence[0].excerpt if amount_evidence else "",
                 })
         st.session_state["extracted_records"] = extracted
     else:
@@ -176,16 +190,145 @@ if report:
         column.metric(status.value, report.counts[status.value])
 
     if report.mode == "reimbursement":
-        with st.expander("已识别的票据字段与候选订单编号", expanded=False):
+        rows = st.session_state.get("extracted_records", [])
+        if rows:
+            st.subheader("票据字段人工复核")
             st.caption(
-                "仅从文件中的明确标签抽取；金额或订单号一致不能证明属于同一笔交易。"
-                "跨文件关联及金额核对结果详见下方检查发现。"
+                "金额、订单号等字段可直接修正。文件名、识别类型及原始金额证据不可编辑；"
+                "修正值只用于本次会话中的人工核对，不会改写原始文件。"
             )
-            rows = st.session_state.get("extracted_records", [])
-            if rows:
-                st.dataframe(rows, use_container_width=True, hide_index=True)
+            initial_rows = st.session_state.get("corrected_records", rows)
+            edited = st.data_editor(
+                initial_rows,
+                key="corrected_invoice_fields",
+                use_container_width=True,
+                hide_index=True,
+                disabled=["文件序号", "来源文件", "识别类型", "金额证据位置", "金额原文"],
+                column_config={
+                    "文件序号": st.column_config.NumberColumn("文件序号", disabled=True),
+                    "金额": st.column_config.TextColumn("金额（可修正）"),
+                    "订单号": st.column_config.TextColumn("订单号（可修正）"),
+                    "发票号码": st.column_config.TextColumn("发票号码（可修正）"),
+                    "开票日期": st.column_config.TextColumn("开票日期（可修正）"),
+                    "购买方": st.column_config.TextColumn("购买方（可修正）"),
+                    "销售方": st.column_config.TextColumn("销售方（可修正）"),
+                    "付款流水号": st.column_config.TextColumn("付款流水号（可修正）"),
+                },
+            )
+            corrected = edited.to_dict("records") if hasattr(edited, "to_dict") else edited
+            st.session_state["corrected_records"] = corrected
+
+            json_text = json.dumps(corrected, ensure_ascii=False, indent=2)
+            csv_stream = io.StringIO(newline="")
+            fieldnames = list(corrected[0].keys()) if corrected else []
+            if fieldnames:
+                writer = csv.DictWriter(csv_stream, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(corrected)
+            export_left, export_right = st.columns(2)
+            export_left.download_button(
+                "下载修正后的字段 JSON", json_text, "uniguard_corrected_fields.json",
+                "application/json", use_container_width=True,
+            )
+            export_right.download_button(
+                "下载修正后的字段 CSV", "\ufeff" + csv_stream.getvalue(),
+                "uniguard_corrected_fields.csv", "text/csv", use_container_width=True,
+            )
+
+            invoice_indices = [
+                i for i, item in enumerate(corrected)
+                if item.get("识别类型") in {"invoice", "hotel_invoice"}
+            ]
+            payment_indices = [
+                i for i, item in enumerate(corrected)
+                if item.get("识别类型") == "payment_proof"
+            ]
+            with st.expander("人工确认发票与付款凭证的对应关系", expanded=False):
+                st.warning(
+                    "系统不会自动决定两份材料属于同一笔交易。请先查看原始凭证，"
+                    "再手动选择并勾选确认；即使金额一致，结果仍保留人工复核状态。"
+                )
+                if invoice_indices and payment_indices:
+                    def pair_label(index):
+                        item = corrected[index]
+                        return (
+                            f"{item.get('来源文件')} · 金额 {item.get('金额') or '未识别'}"
+                            f" · 订单号 {item.get('订单号') or '未识别'}"
+                        )
+
+                    invoice_index = st.selectbox(
+                        "选择发票", invoice_indices, format_func=pair_label,
+                        key="manual_pair_invoice",
+                    )
+                    payment_index = st.selectbox(
+                        "选择付款凭证", payment_indices, format_func=pair_label,
+                        key="manual_pair_payment",
+                    )
+                    confirmed = st.checkbox(
+                        "我已核对两份原始凭证，并确认它们属于同一笔交易",
+                        key="manual_pair_confirmed",
+                    )
+                    if st.button("确认关联并核对金额", key="confirm_manual_pair"):
+                        try:
+                            finding = confirm_invoice_payment_pair(
+                                corrected[invoice_index],
+                                corrected[payment_index],
+                                user_confirmed=confirmed,
+                            )
+                            report.findings = [
+                                item for item in report.findings
+                                if not item.code.startswith("RG-MANUAL-PAIR-")
+                            ]
+                            report.findings.append(finding)
+                            report.status = aggregate_status(report.findings)
+                            st.session_state["report"] = report
+                            st.success(f"{finding.title}：{finding.detail}")
+                        except ValueError as exc:
+                            st.error(str(exc))
+                else:
+                    st.info("至少需要识别出一份发票和一份付款凭证，才能进行人工配对核对。")
+        else:
+            st.info("当前未能识别出发票或付款凭证字段；请检查 OCR 状态或人工核对原件。")
+
+        parsed_documents = st.session_state.get("parsed_documents", [])
+        with st.expander("OCR 页面识别状态", expanded=False):
+            any_ocr = False
+            for document in parsed_documents:
+                pages = document.metadata.get("ocr_pages", [])
+                if pages:
+                    any_ocr = True
+                    st.caption(document.file_name)
+                    st.dataframe(pages, use_container_width=True, hide_index=True)
+                elif document.metadata.get("ocr_status"):
+                    any_ocr = True
+                    st.write(
+                        f"{document.file_name}：{document.metadata.get('ocr_status')}"
+                    )
+            if not any_ocr:
+                st.caption("当前文件未执行 OCR，或无需 OCR。")
+
+        required_items = st.session_state.get("required_documents", [])
+        checklist_rows = build_checklist(required_items, parsed_documents)
+        with st.expander("报销材料清单导出", expanded=False):
+            if checklist_rows:
+                st.dataframe(checklist_rows, use_container_width=True, hide_index=True)
             else:
-                st.info("当前未能可靠识别出财务材料字段。")
+                st.info("尚未配置必交材料清单。")
+            checklist_left, checklist_right = st.columns(2)
+            checklist_left.download_button(
+                "下载 Markdown 清单",
+                checklist_as_markdown(required_items, parsed_documents),
+                "uniguard_reimbursement_checklist.md",
+                "text/markdown",
+                use_container_width=True,
+            )
+            checklist_right.download_button(
+                "下载 CSV 清单",
+                checklist_as_csv(required_items, parsed_documents),
+                "uniguard_reimbursement_checklist.csv",
+                "text/csv",
+                use_container_width=True,
+            )
 
     st.subheader("检查发现")
     for finding in report.findings:
