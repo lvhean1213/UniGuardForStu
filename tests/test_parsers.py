@@ -18,3 +18,16 @@ def test_image_dimensions():
     image=Image.new("RGB",(295,413),"white"); stream=BytesIO(); image.save(stream,format="PNG")
     parsed=parse_document("photo.png",stream.getvalue())
     assert parsed.metadata["width"]==295 and parsed.metadata["height"]==413
+
+def test_image_ocr_can_be_enabled_without_tesseract_binary(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    monkeypatch.setitem(sys.modules, "pytesseract", SimpleNamespace(
+        image_to_string=lambda image, lang: "姓名：张三"
+    ))
+    image = Image.new("RGB", (400, 300), "white")
+    stream = BytesIO()
+    image.save(stream, format="PNG")
+    parsed = parse_document("scan.png", stream.getvalue(), enable_ocr=True)
+    assert "姓名：张三" in parsed.text
+    assert parsed.metadata["ocr_status"] == "success"
