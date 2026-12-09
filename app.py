@@ -5,6 +5,7 @@ import streamlit as st
 from uniguard.engine import audit_reimbursement, audit_submission
 from uniguard.evidence_viewer import render_evidence_image
 from uniguard.models import AuditStatus
+from uniguard.reconciliation import extract_record
 from uniguard.parsers import DocumentParseError, parse_document, parse_many
 from uniguard.policy_drafter import draft_rule_candidates, draft_rule_pack_yaml
 from uniguard.reporting import report_as_json, report_as_markdown
@@ -12,7 +13,7 @@ from uniguard.rules import RulePackError, load_rule_pack
 
 st.set_page_config(page_title="UniGuard | Campus Preflight", page_icon="🛡️", layout="wide")
 st.title("🛡️ UniGuard")
-st.caption("面向大学生与研究生的材料提交、科研报账预审助手 · MVP 0.3")
+st.caption("面向大学生与研究生的材料提交、科研报账预审助手 · MVP 0.4")
 st.info(
     "当前版本支持材料清单、字段一致性、启发式材料分类、可配置规则包、金额与日期检查。"
     "规则包必须经人工对照学校现行制度确认；系统不验证公章真伪，也不替代学校财务审核。"
@@ -136,6 +137,25 @@ if st.button("开始预审", type="primary", disabled=not files, use_container_w
         report = audit_reimbursement(
             documents, required_documents=required, rule_pack=rule_pack, **args
         )
+    if mode == "研究生报账预审":
+        extracted = []
+        for document in documents:
+            record = extract_record(document)
+            if record.category in {"invoice", "hotel_invoice", "payment_proof", "reimbursement_form", "conference_notice"}:
+                extracted.append({
+                    "来源文件": record.file_name,
+                    "识别类型": record.category,
+                    "金额": str(record.get("amount") or ""),
+                    "订单号": str(record.get("order_id") or ""),
+                    "发票号码": str(record.get("invoice_id") or ""),
+                    "开票日期": str(record.get("issue_date") or ""),
+                    "购买方": str(record.get("buyer") or ""),
+                    "销售方": str(record.get("seller") or ""),
+                    "付款流水号": str(record.get("transaction_id") or ""),
+                })
+        st.session_state["extracted_records"] = extracted
+    else:
+        st.session_state["extracted_records"] = []
     st.session_state["report"] = report
     # Raw bytes are held only in this local Streamlit session to support evidence preview.
     st.session_state["preview_sources"] = {name: data for name, data in payload}
@@ -154,6 +174,18 @@ if report:
     columns = st.columns(4)
     for column, status in zip(columns, AuditStatus):
         column.metric(status.value, report.counts[status.value])
+
+    if report.mode == "reimbursement":
+        with st.expander("已识别的票据字段与候选订单编号", expanded=False):
+            st.caption(
+                "仅从文件中的明确标签抽取；金额或订单号一致不能证明属于同一笔交易。"
+                "跨文件关联及金额核对结果详见下方检查发现。"
+            )
+            rows = st.session_state.get("extracted_records", [])
+            if rows:
+                st.dataframe(rows, use_container_width=True, hide_index=True)
+            else:
+                st.info("当前未能可靠识别出财务材料字段。")
 
     st.subheader("检查发现")
     for finding in report.findings:
