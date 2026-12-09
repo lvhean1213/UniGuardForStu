@@ -16,11 +16,15 @@ from .models import AuditStatus, Evidence, Finding, ParsedDocument
 # Labels are explicit; do not search arbitrary numbers, which can be invoice IDs,
 # quantities, tax rates, or account numbers.
 LABELS = {
-    "invoice_amount": ("价税合计", "发票金额", "含税金额", "合计金额"),
+    "invoice_amount": ("价税合计（小写）", "价税合计(小写)", "合计（小写）", "合计(小写)", "价税合计", "发票金额", "含税金额", "合计金额"),
     "payment_amount": ("支付金额", "实付金额", "付款金额", "支付总额"),
     "claim_amount": ("报销金额", "报销合计", "申请报销金额", "报销总额"),
     "person": ("报销人", "参会人", "旅客姓名", "乘机人", "付款人", "姓名"),
     "invoice_id": ("发票号码", "发票号"),
+    "invoice_date": ("开票日期", "发票日期", "填开日期"),
+    "buyer_name": ("购买方名称", "购方名称", "购买方", "买方名称"),
+    "seller_name": ("销售方名称", "销方名称", "销售方", "卖方名称"),
+    "order_id": ("商户订单编号", "商户订单号", "商家订单号", "订单编号", "订单号", "关联订单号"),
     "transaction_id": ("交易流水号", "交易单号", "订单编号"),
     "checkin": ("入住日期", "入住时间"),
     "checkout": ("离店日期", "退房日期"),
@@ -82,6 +86,10 @@ def _first(doc: ParsedDocument, labels: tuple[str, ...], kind: str) -> LocatedVa
                         return LocatedValue((a, b), evidence)
                     except ValueError:
                         continue
+            elif kind == "text":
+                match = re.match(r"([^|，,；;：:\\n]{2,64})", remaining.strip())
+                if match:
+                    return LocatedValue(match.group(1).strip(), evidence)
             elif kind == "person":
                 match = re.match(r"([^\s，,;；|:：]{1,24})", remaining)
                 if match:
@@ -96,13 +104,24 @@ def extract_record(doc: ParsedDocument) -> Record:
     cls = classify_document(doc)
     record = Record(cls.document_type, doc.file_name)
     if cls.document_type in {"invoice", "hotel_invoice"}:
-        types = (("amount", "invoice_amount", "amount"), ("person", "person", "person"),
-                 ("invoice_id", "invoice_id", "id"))
+        types = (
+            ("amount", "invoice_amount", "amount"),
+            ("person", "person", "person"),
+            ("invoice_id", "invoice_id", "id"),
+            ("issue_date", "invoice_date", "date"),
+            ("buyer", "buyer_name", "text"),
+            ("seller", "seller_name", "text"),
+            ("order_id", "order_id", "id"),
+        )
         if cls.document_type == "hotel_invoice":
             types += (("checkin", "checkin", "date"), ("checkout", "checkout", "date"))
     elif cls.document_type == "payment_proof":
-        types = (("amount", "payment_amount", "amount"), ("person", "person", "person"),
-                 ("transaction_id", "transaction_id", "id"))
+        types = (
+            ("amount", "payment_amount", "amount"),
+            ("person", "person", "person"),
+            ("transaction_id", "transaction_id", "id"),
+            ("order_id", "order_id", "id"),
+        )
     elif cls.document_type == "reimbursement_form":
         types = (("amount", "claim_amount", "amount"), ("person", "person", "person"))
     elif cls.document_type == "conference_notice":
@@ -159,6 +178,12 @@ def reconcile_reimbursement(documents: list[ParsedDocument]) -> list[Finding]:
             "多对多或单边缺失情形不按排列顺序自动配对。",
             "请核对每笔订单号、支付凭证和发票的对应关系。",
         ))
+
+    # Multi-file matching is only attempted using explicit order identifiers.
+    # All resulting groups are review suggestions, not authoritative matches.
+    if len(invoices) > 1 or len(payments) > 1:
+        from .transaction_linker import link_transaction_groups
+        findings.extend(link_transaction_groups(invoices, payments))
 
     people = [(r.file_name, str(r.get("person")), r.ev("person")[0])
               for r in records if r.get("person") is not None]
