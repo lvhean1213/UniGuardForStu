@@ -159,7 +159,7 @@ if st.button("开始预审", type="primary", disabled=not files, use_container_w
                     "文件序号": document_index,
                     "来源文件": record.file_name,
                     "识别类型": record.category,
-                    "金额": str(record.get("amount") or ""),
+                    "金额": str(record.get("amount")) if record.get("amount") is not None else "",
                     "订单号": str(record.get("order_id") or ""),
                     "发票号码": str(record.get("invoice_id") or ""),
                     "开票日期": str(record.get("issue_date") or ""),
@@ -254,7 +254,7 @@ if report:
                     def pair_label(index):
                         item = corrected[index]
                         return (
-                            f"{item.get('来源文件')} · 金额 {item.get('金额') or '未识别'}"
+                            f"#{item.get('文件序号')} {item.get('来源文件')} · 金额 {item.get('金额') or '未识别'}"
                             f" · 订单号 {item.get('订单号') or '未识别'}"
                         )
 
