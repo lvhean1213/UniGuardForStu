@@ -25,3 +25,5 @@ jobs:
         run: python -m compileall -q app.py src tests
       - name: Run tests
         run: pytest
+      - name: Run synthetic linkage benchmark
+        run: python -m benchmark.evaluate_v0_4
