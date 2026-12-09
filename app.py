@@ -147,6 +147,8 @@ if st.button("开始预审", type="primary", disabled=not files, use_container_w
     st.session_state.pop("corrected_records", None)
     st.session_state.pop("corrected_invoice_fields", None)
     st.session_state.pop("manual_pair_confirmed", None)
+    st.session_state.pop("manual_pair_invoice", None)
+    st.session_state.pop("manual_pair_payment", None)
     if mode == "研究生报账预审":
         extracted = []
         for document_index, document in enumerate(documents, 1):
@@ -205,7 +207,7 @@ if report:
                 hide_index=True,
                 disabled=["文件序号", "来源文件", "识别类型", "金额证据位置", "金额原文"],
                 column_config={
-                    "文件序号": st.column_config.NumberColumn("文件序号", disabled=True),
+                    "文件序号": st.column_config.NumberColumn("文件序号"),
                     "金额": st.column_config.TextColumn("金额（可修正）"),
                     "订单号": st.column_config.TextColumn("订单号（可修正）"),
                     "发票号码": st.column_config.TextColumn("发票号码（可修正）"),
@@ -215,7 +217,7 @@ if report:
                     "付款流水号": st.column_config.TextColumn("付款流水号（可修正）"),
                 },
             )
-            corrected = edited.to_dict("records") if hasattr(edited, "to_dict") else edited
+            corrected = edited.fillna("").to_dict("records") if hasattr(edited, "to_dict") else edited
             st.session_state["corrected_records"] = corrected
 
             json_text = json.dumps(corrected, ensure_ascii=False, indent=2)
