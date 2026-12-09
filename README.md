@@ -25,7 +25,7 @@
 - V0.5: let users explicitly select an invoice and payment proof, confirm their relationship after checking the originals, and compare the corrected amounts. The resulting finding always remains NEEDS_HUMAN_REVIEW.
 - V0.5: export the user-provided reimbursement checklist as Markdown or CSV, with candidate filenames and missing-item prompts.
 - Automatically extract explicitly labeled invoice, payment, reimbursement, meeting and hotel date fields from supported text-based files.
-- Offer **candidate** invoice/payment links only when a single invoice and single payment proof are recognized; multiple invoices/payments are deliberately not paired by order.
+- Offer a candidate comparison for a single invoice/payment pair; for multiple documents, group only by an explicitly shared order ID and keep the result in human review.
 - Flag name differences, claim-vs-invoice sums and lodging dates outside a meeting as **NEEDS_HUMAN_REVIEW**, with original file evidence.
 - In the Streamlit report, choose a finding and preview the underlying PDF page or raster image locally. Other formats retain text/locator evidence.
 - Reuse submission checks for reimbursement bundles.
