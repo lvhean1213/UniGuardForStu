@@ -27,7 +27,7 @@ def _prepare_ocr_image(image: object):
     width, height = prepared.size
     longest = max(width, height)
     if longest and longest < 1600:
-        scale = min(2.5, 1600 / longest)
+        scale = min(4.0, 1600 / longest)
         prepared = prepared.resize(
             (max(1, round(width * scale)), max(1, round(height * scale)))
         )
