@@ -23,7 +23,7 @@ def test_image_ocr_can_be_enabled_without_tesseract_binary(monkeypatch):
     import sys
     from types import SimpleNamespace
     monkeypatch.setitem(sys.modules, "pytesseract", SimpleNamespace(
-        image_to_string=lambda image, lang: "姓名：张三"
+        image_to_string=lambda image, lang, config=None: "姓名：张三"
     ))
     image = Image.new("RGB", (400, 300), "white")
     stream = BytesIO()
@@ -31,3 +31,52 @@ def test_image_ocr_can_be_enabled_without_tesseract_binary(monkeypatch):
     parsed = parse_document("scan.png", stream.getvalue(), enable_ocr=True)
     assert "姓名：张三" in parsed.text
     assert parsed.metadata["ocr_status"] == "success"
+
+
+
+def test_ocr_preprocessing_grayscales_and_upscales_small_images(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    observed = {}
+
+    def fake_ocr(image, lang, config=None):
+        observed["mode"] = image.mode
+        observed["size"] = image.size
+        observed["config"] = config
+        return "价税合计：100.00"
+
+    monkeypatch.setitem(sys.modules, "pytesseract", SimpleNamespace(image_to_string=fake_ocr))
+    image = Image.new("RGB", (400, 200), "white")
+    stream = BytesIO()
+    image.save(stream, format="PNG")
+    parsed = parse_document("small_scan.png", stream.getvalue(), enable_ocr=True)
+
+    assert parsed.text == "价税合计：100.00"
+    assert observed["mode"] == "L"
+    assert max(observed["size"]) == 1600
+    assert observed["config"] == "--oem 3 --psm 6"
+
+
+def test_sparse_text_pdf_uses_ocr_fallback(monkeypatch):
+    import sys
+    import fitz
+    from types import SimpleNamespace
+
+    monkeypatch.setitem(sys.modules, "pytesseract", SimpleNamespace(
+        image_to_string=lambda image, lang, config=None: (
+            "发票号码：123456789012\n价税合计：200.00"
+        )
+    ))
+    pdf = fitz.open()
+    page = pdf.new_page()
+    page.insert_text((72, 72), "Header")
+    payload = pdf.tobytes()
+    pdf.close()
+
+    parsed = parse_document("mixed_invoice.pdf", payload, enable_ocr=True)
+
+    assert "发票号码：123456789012" in parsed.text
+    assert parsed.metadata["ocr_pages"][0]["native_char_count"] < 40
+    assert parsed.metadata["ocr_pages"][0]["selected_source"] == "text_plus_ocr"
+    assert parsed.metadata["ocr_pages"][0]["ocr_status"] == "success"
