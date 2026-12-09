@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+- Added grayscale, autocontrast and bounded upscaling preprocessing before Tesseract OCR.
+- Added OCR fallback for PDF pages with sparse native text layers, including mixed text/scanned pages.
+- Added per-page OCR diagnostics with native/OCR character counts and selected text source; no uncalibrated confidence score is presented.
+- Added editable invoice/payment field review in Streamlit while preserving original source evidence and uploaded files.
+- Added explicit user-confirmed invoice/payment pairing and amount comparison; every result remains NEEDS_HUMAN_REVIEW.
+- Added downloadable corrected-field JSON/CSV and reimbursement checklist Markdown/CSV exports.
+- Added tests for OCR fallback, preprocessing, checklist exports, and manual pairing safeguards.
+
 ## 0.4.0
 - Added explicitly labeled Chinese invoice number, issue date, buyer, seller, order ID and amount extraction.
 - Added conservative candidate grouping of multiple invoices and payments sharing the same explicit order number.
