@@ -9,7 +9,8 @@ from .extraction import extract_all_fields
 from .models import AuditStatus, Evidence, Finding, ParsedDocument
 
 ALLOWED_TYPES = {"required_document", "required_field", "amount_limit"}
-ALLOWED_STATUSES = {status.value for status in AuditStatus}
+ALLOWED_STATUSES = {"FAIL", "WARNING", "NEEDS_HUMAN_REVIEW"}
+TYPE_COMPATIBILITY = {"invoice": {"invoice", "hotel_invoice"}}
 VALID_DOCUMENT_TYPES = {
     "hotel_invoice", "travel_ticket", "conference_notice", "payment_proof",
     "reimbursement_form", "transcript", "application_form", "award_certificate",
@@ -88,14 +89,17 @@ def evaluate_rule_pack(documents: list[ParsedDocument], pack: dict[str, Any]) ->
         rule_id = rule["id"]
         severity = _status(rule.get("severity", "FAIL"))
         doc_type = rule.get("document_type")
-        matches = by_type.get(doc_type, [])
+        compatible_types = TYPE_COMPATIBILITY.get(doc_type, {doc_type})
+        matches = [pair for category in compatible_types for pair in by_type.get(category, [])]
         if rule["type"] == "required_document":
             if matches:
                 doc, classification = matches[0]
+                status = AuditStatus.NEEDS_HUMAN_REVIEW if classification.needs_review else AuditStatus.PASS
                 findings.append(Finding(
-                    f"RULE-{rule_id}", AuditStatus.PASS, rule["title"],
-                    f"已识别到 {doc_type}：{doc.file_name}（启发式置信等级 {classification.confidence:.2f}）。",
-                    evidence=doc.evidence_items[:2],
+                    f"RULE-{rule_id}", status, rule["title"],
+                    f"已初步识别到 {doc_type}：{doc.file_name}（启发式分值 {classification.confidence:.2f}）。",
+                    "分类置信度不足，请人工确认材料类型。" if classification.needs_review else "",
+                    doc.evidence_items[:2],
                 ))
             else:
                 uncertain = any(item.document_type == "unknown" or item.needs_review for item in classifications)
