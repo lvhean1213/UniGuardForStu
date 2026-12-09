@@ -110,6 +110,7 @@ def parse_document(
             metadata = {
                 "page_count": len(pdf),
                 "ocr_enabled": enable_ocr,
+                "ocr_preprocessing": "grayscale + autocontrast + upscale + Tesseract PSM 6",
                 "ocr_status": [item["ocr_status"] for item in page_ocr],
                 "ocr_pages": page_ocr,
             }
@@ -169,6 +170,10 @@ def parse_document(
                     "format": image.format,
                     "mode": image.mode,
                     "ocr_enabled": enable_ocr,
+                    "ocr_preprocessing": (
+                        "grayscale + autocontrast + upscale + Tesseract PSM 6"
+                        if enable_ocr else "not_enabled"
+                    ),
                 }
                 if enable_ocr:
                     ocr_text, state = _ocr_image(image.copy(), ocr_lang)
