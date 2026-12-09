@@ -18,7 +18,13 @@ from uniguard.rules import RulePackError, load_rule_pack
 
 st.set_page_config(page_title="UniGuard | Campus Preflight", page_icon="🛡️", layout="wide")
 st.title("🛡️ UniGuard")
-st.caption("面向大学生与研究生的材料提交、科研报账预审助手 · MVP 0.6")
+st.caption("面向大学生与研究生的材料提交、科研报账预审助手 · V0.7")
+page = st.sidebar.radio("工作模式", ["项目报账工作台", "单次材料预审"], key="workspace_mode")
+if page == "项目报账工作台":
+    from uniguard.workspace_ui import render_workspace
+    render_workspace()
+    st.stop()
+
 st.info(
     "当前版本支持材料清单、字段一致性、扫描件 OCR 辅助、票据字段人工修正及人工确认配对。"
     "所有自动识别与金额核对均为候选提示；规则包必须经人工确认，系统不替代学校财务审核。"

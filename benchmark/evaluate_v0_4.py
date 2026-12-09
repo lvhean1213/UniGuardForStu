@@ -75,4 +75,6 @@ def evaluate(fixture: Path = FIXTURE) -> dict[str, object]:
 
 
 if __name__ == "__main__":
-    print(json.dumps(evaluate(), ensure_ascii=False, indent=2))
+    result = evaluate()
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    raise SystemExit(0 if result["cases"] and result["scenario_exact_match"] == 1.0 else 1)

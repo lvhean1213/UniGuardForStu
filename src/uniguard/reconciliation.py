@@ -67,7 +67,14 @@ def _first(doc: ParsedDocument, labels: tuple[str, ...], kind: str) -> LocatedVa
             if remaining is None:
                 continue
             if kind == "amount":
-                match = AMOUNT_RE.match(remaining.lstrip())
+                # Tesseract can insert whitespace around decimal/group separators
+                # (e.g. "128. 50"). Normalize only punctuation-adjacent whitespace
+                # for explicitly marked OCR evidence; never join separate digits.
+                # The Evidence object retains the exact source excerpt.
+                candidate = remaining.lstrip()
+                if "ocr" in evidence.locator.casefold():
+                    candidate = re.sub(r"(?<=\d)\s*([.,，])\s*(?=\d)", r"\1", candidate)
+                match = AMOUNT_RE.match(candidate)
                 if match:
                     return LocatedValue(Decimal(match.group(1).replace(",", "").replace("，", "")), evidence)
             elif kind == "date":

@@ -2,9 +2,13 @@ name: tests
 
 on:
   pull_request:
-    branches: ["main"]
+    branches: ["main", "feat/mvp-v0.6"]
   push:
-    branches: ["main"]
+    branches: ["main", "feat/mvp-v0.7"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,17 +17,61 @@ concurrency:
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+      - name: Install package and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Compile application and package
+        run: python -m compileall -q app.py src tests benchmark
+      - name: Run unit, integration and Streamlit UI tests
+        run: pytest --cov=uniguard --cov-fail-under=85 --cov-report=term-missing --cov-report=xml --junitxml=test-results.xml
+      - name: Run synthetic linkage benchmark
+        run: python -m benchmark.evaluate_v0_4
+      - name: Check database migration CLI
+        run: |
+          python -m uniguard.storage --db /tmp/uniguard-ci.sqlite3 migrate
+          python -m uniguard.storage --db /tmp/uniguard-ci.sqlite3 status
+          python -m uniguard.storage --db /tmp/uniguard-ci.sqlite3 backup --output /tmp/uniguard-ci-backup.sqlite3
+      - name: Build installable wheel
+        run: python -m pip wheel --no-deps . --wheel-dir dist
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.python-version }}
+          path: |
+            coverage.xml
+            test-results.xml
+          if-no-files-found: error
+  ocr:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
-      - name: Install package and test dependencies
-        run: python -m pip install -e ".[dev]"
-      - name: Compile application and package
-        run: python -m compileall -q app.py src tests
-      - name: Run tests
-        run: pytest
-      - name: Run synthetic linkage benchmark
-        run: python -m benchmark.evaluate_v0_4
+      - name: Install real OCR engine and language data
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-chi-sim
+          python -m pip install -e ".[ocr]"
+          tesseract --version
+          tesseract --list-langs
+      - name: Evaluate generated English and Chinese scans
+        run: python -m benchmark.evaluate_ocr --bilingual --lang chi_sim+eng --output benchmark/results/ocr.json
+      - name: Upload OCR measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-ocr-results
+          path: benchmark/results/ocr.json
+          if-no-files-found: error
