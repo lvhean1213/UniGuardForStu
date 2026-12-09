@@ -74,3 +74,41 @@ def test_policy_drafter_creates_unconfirmed_candidates():
     assert any(x["type"] == "amount_limit" and x["max_amount"] == "500" for x in candidates)
     yaml_text = draft_rule_pack_yaml(candidates, institution="测试大学", source_file="财务制度.pdf")
     assert "confirmed: false" in yaml_text
+
+def test_confirmed_amount_limit_rule():
+    from uniguard.engine import audit_submission
+    pack = load_rule_pack("""
+schema_version: 1
+pack_id: amount-pack
+name: Amount policy
+institution: Test University
+confirmed: true
+rules:
+  - id: LIMIT-1
+    type: amount_limit
+    document_type: invoice
+    field: 发票金额
+    max_amount: 1000
+    title: Invoice amount cap
+    severity: FAIL
+""")
+    invoice = make_doc("发票.pdf", "发票金额：1200")
+    findings = evaluate_rule_pack([invoice], pack)
+    assert any(item.status == AuditStatus.FAIL for item in findings)
+
+def test_required_field_missing_is_not_asserted_as_fact():
+    pack = load_rule_pack("""
+schema_version: 1
+pack_id: field-pack
+name: Field policy
+institution: Test University
+confirmed: true
+rules:
+  - id: FIELD-1
+    type: required_field
+    document_type: invoice
+    field: 发票金额
+    title: Invoice amount required
+""")
+    findings = evaluate_rule_pack([make_doc("发票.pdf", "这是发票")], pack)
+    assert findings[0].status == AuditStatus.NEEDS_HUMAN_REVIEW
