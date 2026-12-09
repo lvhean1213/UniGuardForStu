@@ -44,13 +44,13 @@ def checklist_as_markdown(
     ]
     if rows:
         for row in rows:
-            values = [row[key].replace("|", "\\|").replace("\\n", " ") for key in
+            values = [row[key].replace("|", "\\|").replace("\n", " ") for key in
                       ("必交材料", "检查状态", "候选文件", "说明")]
             lines.append("| " + " | ".join(values) + " |")
     else:
         lines.append("| 未配置 | 待补充 | | 尚未填写必交材料清单。 |")
     lines.extend(["", f"- 已上传文件数：{len(documents)}", ""])
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def checklist_as_csv(
@@ -63,4 +63,4 @@ def checklist_as_csv(
     )
     writer.writeheader()
     writer.writerows(rows)
-    return "\\ufeff" + stream.getvalue()
+    return "\ufeff" + stream.getvalue()
