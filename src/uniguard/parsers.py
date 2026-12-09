@@ -76,6 +76,7 @@ def parse_document(
                 native_text = page.get_text("text") or ""
                 native_chars = len("".join(native_text.split()))
                 value = native_text
+                ocr_text = ""
                 ocr_chars = 0
                 state = "not_needed" if native_chars >= 40 else "disabled"
                 selected_source = "text_layer" if native_chars else "empty"
@@ -106,7 +107,21 @@ def parse_document(
                 })
                 if value.strip():
                     chunks.append(value)
-                    evidence.append(_ev(file_name, f"Page {page_number}", value))
+
+                # Keep page-level locators but store line-level excerpts. This
+                # lets the viewer search exact native PDF text instead of trying
+                # to highlight an entire page-sized text dump.
+                for line in native_text.splitlines():
+                    if line.strip():
+                        evidence.append(_ev(file_name, f"Page {page_number}", line))
+
+                # OCR text has no persisted word boxes in this release. Mark its
+                # source explicitly so the viewer shows the page without guessing
+                # highlight coordinates from OCR reading order.
+                if selected_source in {"text_plus_ocr", "ocr"}:
+                    for line in ocr_text.splitlines():
+                        if line.strip():
+                            evidence.append(_ev(file_name, f"Page {page_number} (OCR)", line))
             text = "\n".join(chunks)
             metadata = {
                 "page_count": len(pdf),
