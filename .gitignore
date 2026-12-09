@@ -8,3 +8,13 @@ venv/
 .env
 .streamlit/secrets.toml
 .DS_Store
+
+data/
+*.sqlite3
+*.sqlite3-*
+*.egg-info/
+benchmark/results/
+coverage.xml
+dist/
+build/
+test-results.xml

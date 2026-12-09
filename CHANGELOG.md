@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+- Added a multi-project, multi-batch Streamlit workspace with project/category budgets, expense editing, status lifecycle and dashboards.
+- Added SQLite persistence for original materials, parsed evidence, manual corrections, multiple confirmed pairs, audit versions and operator events.
+- Added atomic budget reservations and global duplicate invoice guards on submission/confirmation/payment; returns/cancellations release reservations.
+- Added revision-aware preflight, original/corrected field checks and explicit human status notes.
+- Added ZIP export with original files, XLSX/CSV, checklist, all review history and SHA-256 manifests; spreadsheet formula escaping.
+- Added transactional versioned database migrations, online backup/status CLI and rollback/upgrade/concurrency tests.
+- Added generated English/Chinese OCR scan evaluation, CER/token/field metrics and CI gates with real Tesseract.
+- Fixed OCR amount extraction when Tesseract inserts whitespace around decimal/group separators, retaining original evidence.
+- Extended CI to Python 3.11/3.12, Streamlit UI tests, wheel builds and downloadable test/OCR results.
+- Preserved the original single-review page and V0.6 exact native-PDF evidence highlighting.
+- Added usage, migration, backup, OCR and testing documentation. No authentication or authoritative financial approval is implied.
+
 ## 0.6.0
 - Added line-level PDF evidence excerpts while preserving page locators and explicit OCR provenance.
 - Added exact-text highlighting for matching native PDF text in an in-memory page preview.

@@ -2,9 +2,20 @@
 
 **UniGuard** is an evidence-backed preflight assistant for university students and graduate researchers. It reviews a bundle of documents before submission and helps identify missing materials, likely document types, cross-document field conflicts, reimbursement arithmetic discrepancies, and policy checks that require human review.
 
-> MVP 0.6 is a local-first prototype. It is not an official university, tax, financial, or audit approval system. It does not verify signature or stamp authenticity, and it does not determine whether an expense is reimbursable unless the user has configured and confirmed the applicable institutional rules.
+> V0.7 is a local-first prototype. It is not an official university, tax, financial, or audit approval system. It does not verify signature or stamp authenticity, and it does not determine whether an expense is reimbursable unless the user has configured and confirmed the applicable institutional rules.
 
-## MVP 0.6 capabilities
+## V0.7 capabilities
+
+### Multi-project reimbursement workspace
+- Persistent projects, optional category budgets, multiple batches, expense ledgers and source documents in a versioned SQLite database.
+- Draft → submitted → approved → paid workflow with return/cancellation, explicit operator notes, revision-aware audits, and live budget/duplicate-invoice checks inside write transactions.
+- Dashboards for available budget, in-flight reservations, reimbursed totals, batch status, categories and expense months.
+- Persistent manual corrections, multiple confirmed invoice/payment pairs, immutable original bytes and audit/event history.
+- ZIP export with original materials (optional), Excel/CSV ledger, checklist, reports, JSON history and SHA-256 manifest.
+- Transactional schema migrations, online backup CLI, real Tesseract synthetic OCR evaluation and Streamlit interaction tests.
+- Local/trusted shared workspace only: operator labels are not authentication; no roles, tenant isolation, bank payments or authoritative invoice verification.
+
+**中文操作与部署文档：** [V0.7 使用说明](docs/v0.7-guide.md) · [数据库迁移与备份](docs/database-migrations.md) · [OCR 评测](docs/ocr-evaluation.md) · [测试与验证](docs/testing.md)
 
 ### SubmitGuard
 - Upload PDF, DOCX, XLSX, CSV, TXT, Markdown, and common image files.
@@ -55,16 +66,16 @@
 Requires Python 3.11 or newer.
 
 ```bash
-git clone https://github.com/lvhean1213/UniGuardForStu.git
+git clone --branch feat/mvp-v0.7 https://github.com/lvhean1213/UniGuardForStu.git
 cd UniGuardForStu
 python -m venv .venv
 # Windows PowerShell: .venv\Scripts\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
-streamlit run app.py
+streamlit run app.py --server.address 127.0.0.1
 ```
 
-Open the local URL printed by Streamlit (usually http://localhost:8501).
+Open the local URL printed by Streamlit (usually http://localhost:8501). The default page is the persistent project workspace. Select “单次材料预审” for the original session-only workflow. Set `UNIGUARD_DB_PATH` to a stable path (default `data/uniguard.sqlite3`). Database initialization/migration is automatic; `.env` files are not loaded automatically.
 
 ### Enable OCR (optional)
 
@@ -97,7 +108,7 @@ Use `pytest` to run the full regression suite.
 pytest
 ```
 
-GitHub Actions runs the test suite on pushes to `main` and `feat/**`, and on pull requests targeting `main`.
+GitHub Actions runs Python 3.11/3.12 tests, compile checks, migration CLI, wheel builds and the linkage benchmark on pushes to `main`/`feat/mvp-v0.7` and PRs targeting `main`/`feat/mvp-v0.6`. A separate job installs real Tesseract plus Chinese/English language data, gates synthetic OCR metrics, and uploads its JSON measurements.
 
 ## V0.3 example: automatic reimbursement reconciliation
 
@@ -184,7 +195,7 @@ Known limitations:
 - OCR accuracy depends on scan quality, Tesseract installation, language data and document layout. Preprocessing and sparse-page fallback are usability improvements, not a guarantee of accurate extraction.
 - PDF text highlights are generated only from exact searches in the native PDF text layer. OCR evidence without persisted word bounding boxes is shown at page level only; no coordinates are guessed.
 - Evidence highlighting is a temporary raster preview. It does not alter, annotate, or replace the uploaded source PDF.
-- Manual field corrections are session-local and do not modify source files. Re-run or re-upload the bundle to start a new review.
+- In the project workspace, manual corrections and pairing history persist without changing source files; editing content invalidates the current audit. The legacy single-review page remains session-local.
 - A user-confirmed invoice/payment pair records the user's explicit selection; it does not independently verify the relationship or transaction authenticity.
 - Checklist matches are heuristic candidate filenames, not confirmation that a required document is complete or compliant.
 - Signature and stamp presence/authenticity are not verified.
@@ -195,12 +206,12 @@ Known limitations:
 - Run locally for sensitive student and finance documents.
 - Do not commit real invoices, IDs, transcripts, bank details, API keys, or `.env` files.
 - Use synthetic or redacted files in issues, pull requests, and demos.
-- Uploaded files are processed in the running app session; this MVP does not persist them to a database.
+- Project workspace uploads, parsed text, corrected fields, reports and logs persist in the local SQLite database. Keep backups secure and do not expose the unauthenticated app publicly. The legacy single-review page remains session-only. Exported JSON/reports can contain personal data even if original attachments are omitted.
 
 ## Roadmap
 
-- V0.7: multi-pair review history, OCR quality evaluation on consented/redacted real samples, and reusable student profiles.
-- Later: reusable student profile fields, batch reports, and workflows.
+- Real-world OCR evaluation on independently labeled, consented/redacted samples (not included in the synthetic CI benchmark).
+- Authenticated multi-user roles, reusable student profile fields, and additional workflow integrations.
 - Later: optional LLM-assisted requirement parsing with human confirmation, institution-specific rule versioning, and evaluation benchmarks.
 
 ## License
