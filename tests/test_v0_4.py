@@ -121,3 +121,11 @@ def test_two_distinct_order_groups_with_one_unmatched_record():
     )
     assert "RG-LINK-ORDER-MATCH" in actual
     assert "RG-LINK-UNMATCHED" in actual
+
+
+def test_order_number_not_misread_as_payment_transaction_reference():
+    record = extract_record(
+        doc("付款凭证.txt", "支付金额：400", "订单编号：A-100")
+    )
+    assert record.get("order_id") == "A-100"
+    assert record.get("transaction_id") is None
