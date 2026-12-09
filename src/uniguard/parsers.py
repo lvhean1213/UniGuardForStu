@@ -18,13 +18,32 @@ class DocumentParseError(ValueError):
 def _ev(name: str, locator: str, text: str) -> Evidence:
     return Evidence(name, locator, " ".join(text.split())[:500])
 
+def _prepare_ocr_image(image: object):
+    """Apply lightweight, deterministic preprocessing before Tesseract OCR."""
+    from PIL import ImageOps
+
+    prepared = ImageOps.grayscale(image)
+    prepared = ImageOps.autocontrast(prepared)
+    width, height = prepared.size
+    longest = max(width, height)
+    if longest and longest < 1600:
+        scale = min(2.5, 1600 / longest)
+        prepared = prepared.resize(
+            (max(1, round(width * scale)), max(1, round(height * scale)))
+        )
+    return prepared
+
+
 def _ocr_image(image: object, lang: str) -> tuple[str, str]:
     try:
         import pytesseract
     except ImportError:
         return "", "pytesseract_not_installed"
     try:
-        value = pytesseract.image_to_string(image, lang=lang) or ""
+        prepared = _prepare_ocr_image(image)
+        value = pytesseract.image_to_string(
+            prepared, lang=lang, config="--oem 3 --psm 6"
+        ) or ""
         return value, "success" if value.strip() else "no_text_detected"
     except Exception as exc:
         # Common cause: the Python wrapper exists but the Tesseract binary/language pack is absent.
@@ -51,15 +70,39 @@ def parse_document(
             import fitz
             pdf = fitz.open(stream=data, filetype="pdf")
             chunks: list[str] = []
-            ocr_states: list[str] = []
+            page_ocr: list[dict[str, object]] = []
             for page_number, page in enumerate(pdf, 1):
-                value = page.get_text("text") or ""
-                if not value.strip() and enable_ocr:
+                native_text = page.get_text("text") or ""
+                native_chars = len("".join(native_text.split()))
+                value = native_text
+                ocr_chars = 0
+                state = "not_needed" if native_chars >= 40 else "disabled"
+                selected_source = "text_layer" if native_chars else "empty"
+                # Mixed PDFs can contain a sparse text layer plus a scanned invoice image.
+                # Try OCR on sparse pages, not only pages with absolutely no text.
+                if enable_ocr and native_chars < 40:
                     from PIL import Image
                     pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
                     image = Image.open(io.BytesIO(pixmap.tobytes("png")))
-                    value, state = _ocr_image(image, ocr_lang)
-                    ocr_states.append(state)
+                    ocr_text, state = _ocr_image(image, ocr_lang)
+                    ocr_chars = len("".join(ocr_text.split()))
+                    if ocr_chars > native_chars:
+                        value = (
+                            native_text.rstrip() + "\n" + ocr_text
+                            if native_text.strip() else ocr_text
+                        )
+                        selected_source = "text_plus_ocr" if native_text.strip() else "ocr"
+                    elif native_text.strip():
+                        selected_source = "text_layer_sparse"
+                    else:
+                        selected_source = "ocr_empty"
+                page_ocr.append({
+                    "page": page_number,
+                    "native_char_count": native_chars,
+                    "ocr_char_count": ocr_chars,
+                    "ocr_status": state,
+                    "selected_source": selected_source,
+                })
                 if value.strip():
                     chunks.append(value)
                     evidence.append(_ev(file_name, f"Page {page_number}", value))
@@ -67,7 +110,8 @@ def parse_document(
             metadata = {
                 "page_count": len(pdf),
                 "ocr_enabled": enable_ocr,
-                "ocr_status": ocr_states or (["not_needed"] if text.strip() else ["disabled_or_no_text"]),
+                "ocr_status": [item["ocr_status"] for item in page_ocr],
+                "ocr_pages": page_ocr,
             }
             pdf.close()
         elif suffix == ".docx":
